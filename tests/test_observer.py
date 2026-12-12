@@ -35,7 +35,9 @@ class ObserverTests(unittest.TestCase):
         obs.observe(102, {MANUFACTURER_ID: bytes(14)})
         obs.observe(103, frame)
         obs.observe(104, frame)
-        self.assertEqual(obs.diagnostics(), {
+        diagnostics = obs.diagnostics()
+        diagnostics.pop("keypad_diagnostics")
+        self.assertEqual(diagnostics, {
             "received_callbacks": 6,
             "ignored_pre_start_callbacks": 2,
             "missing_manufacturer_data": 1,
@@ -100,6 +102,50 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(counts["sequence_repeats"], 1)
         self.assertEqual(counts["ignored_out_of_order_observations"], 1)
         self.assertEqual(counts["lock_state_observations"], {"locked": 1, "unlocked": 2})
+
+    def test_keypad_trace_and_pattern_repeats(self):
+        obs = Observer(started=100)
+        frame = bytearray(15)
+        def feed(seq, method, status=0):
+            frame[6] = seq
+            frame[7] = status << 3
+            frame[12:] = bytes((method, 0x42 if method == 0x83 else 0, 0xf0 if method else 0))
+            obs.observe(101 + seq, {MANUFACTURER_ID: bytes(frame)})
+        feed(1, 0x83)  # stale method at startup is baseline only
+        feed(2, 0x83)
+        feed(3, 0)
+        feed(4, 0x80)
+        feed(5, 0x80)
+        feed(6, 0x83, 3)
+        feed(7, 0x83, 1)
+        feed(8, 0x83, 1)
+        feed(9, 0)
+        feed(10, 0x83, 1)
+        data = obs.diagnostics()["keypad_diagnostics"]
+        self.assertEqual(data["pattern_run_starts"], {"locked": 1, "fingerprint_unlocked": 2})
+        self.assertEqual(data["repeated_keypad_patterns"], 4)
+        self.assertEqual(data["trace"][0]["reason"], "baseline")
+        self.assertIsNone(data["trace"][0]["candidate"])
+        self.assertEqual(data["trace"][-1]["candidate"], "fingerprint_unlocked")
+        self.assertNotIn("credential_id", data["trace"][-1])
+        for seq in range(11, 80):
+            feed(seq, 0x83, 1)
+        self.assertEqual(len(obs.diagnostics()["keypad_diagnostics"]["trace"]), 50)
+
+    def test_keypad_trace_unknown_and_invalid_boundary(self):
+        obs = Observer(started=100)
+        frame = bytearray(15)
+        for seq, method in ((1, 0), (2, 0xfe), (3, 0x83)):
+            frame[6] = seq
+            frame[12:] = bytes((method, 0, 0xf0 if method else 0))
+            obs.observe(100 + seq, {MANUFACTURER_ID: bytes(frame)})
+        obs.observe(104, {})
+        frame[6] = 5
+        frame[12:] = bytes((0x80, 0, 0xf0))
+        obs.observe(105, {MANUFACTURER_ID: bytes(frame)})
+        data = obs.diagnostics()["keypad_diagnostics"]
+        self.assertEqual(data["pattern_run_starts"], {})
+        self.assertEqual(data["trace"][-1]["reason"], "baseline")
 
     def test_new_session(self):
         obs = Observer(started=100)

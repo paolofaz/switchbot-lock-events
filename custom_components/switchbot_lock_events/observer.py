@@ -5,6 +5,7 @@ from typing import Mapping
 
 from .const import LOCK_ULTRA_MARKERS, MANUFACTURER_ID, OBSERVED_PAYLOAD_LENGTH, SERVICE_UUIDS
 from .parser import parse
+from .correlation import KeypadTrace
 
 
 def is_lock_ultra(service_data: Mapping[str, bytes]) -> bool:
@@ -44,6 +45,7 @@ class Observer:
     out_of_order: int = 0
     _last_sequence: int | None = None
     _last_seen: float | None = None
+    _keypad: KeypadTrace = field(default_factory=KeypadTrace)
 
     def observe(self, observed_at: float, manufacturer_data: Mapping[int, bytes]) -> None:
         """Aggregate only; do not retain raw frames or credential values."""
@@ -54,8 +56,10 @@ class Observer:
         payload = manufacturer_data.get(MANUFACTURER_ID)
         if payload is None:
             self.missing_manufacturer_data += 1
+            self._keypad.reset_baseline()
         elif len(payload) != OBSERVED_PAYLOAD_LENGTH:
             self.unexpected_length += 1
+            self._keypad.reset_baseline()
         else:
             self.expected_length += 1
             observation = parse(payload)
@@ -63,6 +67,7 @@ class Observer:
                 return
             if self._last_seen is not None and observed_at < self._last_seen:
                 self.out_of_order += 1
+                self._keypad.reset_baseline()
                 return
             self._last_seen = observed_at
             if self._last_sequence is not None:
@@ -79,6 +84,7 @@ class Observer:
             ):
                 counts[key] = counts.get(key, 0) + 1
             self.credential_byte_nonzero += int(observation.credential_byte_nonzero)
+            self._keypad.observe(observation)
 
     def diagnostics(self) -> dict[str, object]:
         """Export only non-identifying aggregate counts."""
@@ -89,6 +95,7 @@ class Observer:
             "unexpected_payload_length": self.unexpected_length,
             "expected_payload_length": self.expected_length,
             "live_expected_length_observed": self.expected_length > 0,
+            "keypad_diagnostics": self._keypad.diagnostics(),
             "parser": {
                 "lock_state_observations": dict(self.lock_states),
                 "door_state_observations": dict(self.door_states),

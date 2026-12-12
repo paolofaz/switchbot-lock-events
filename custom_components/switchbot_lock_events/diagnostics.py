@@ -7,9 +7,9 @@ from homeassistant.core import HomeAssistant
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict:
-    """Return only aggregates, never the entry, address or raw advertisement."""
+    """Return sanitized counts and trace, never address or raw advertisement."""
     return {
-        "stage": "0.2.0",
+        "stage": "0.3.0",
         "mode": "passive_diagnostics_only",
         **entry.runtime_data.observer.diagnostics(),
     }

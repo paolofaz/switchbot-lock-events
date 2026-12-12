@@ -69,3 +69,7 @@ Experimental 0.x releases require passing applicable offline checks and clear re
 ## Keypad-only product acceptance
 
 One EventEntity per lock. Confirm exactly one notification per distinct observed keypad lock/unlock for validated methods under tested reception conditions. Manual operation, HA/Bluetooth commands, door movement, repeated stale metadata, idle, restart and reload must emit none. Repeat same-method unlocks separated by a genuine new operation; verify neither duplicate suppression nor startup baseline masks subsequent valid observed operations. Record missing/ambiguous observations honestly; BLE reception does not guarantee delivery. NFC and facial recognition are unsupported until tested. No duplicated lock or door state entity, no alarm automation.
+
+## v0.3.0 diagnostic trial
+
+The trace shows only the latest 50 accepted observations, relative ordinal, sequence delta, state bits, redacted tail category and experimental pattern-run start. A first observation after startup/invalid data is a baseline. No actual HA event is emitted. Compare the trace with isolated ordinary keypad lock and fingerprint unlock, then manual/HA operations and repeated same-method unlocks. Pattern change alone is not proof of success; same-pattern consecutive operations or stale metadata after gaps may not be distinguishable. Use findings to refine minimal correlation before implementing EventEntity. Export is private diagnostic data; share sanitized excerpts only. NFC/face patterns remain unknown.
