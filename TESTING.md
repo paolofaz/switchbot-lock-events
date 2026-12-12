@@ -1,0 +1,59 @@
+# Testing and acceptance
+
+Status: planned tests, not executed. The research observations are recorded separately in RESEARCH.md.
+
+## Before installing any code
+
+- Record HA Core, ESPHome proxy and lock/keypad firmware versions, HA installation type, native integration status and number of proxies. Do not publish identifying details.
+- Keep a working physical entry method and test while someone is home. Do not change pairing or firmware for testing. Keep existing alarm safeguards; no automations based on this integration.
+- Back up HA configuration. Establish native baseline: state updates and normal authorized manual/keypad/HA operations, response delays and existing Bluetooth warnings. Use ordinary authorized access only.
+- Record commit SHA and baseline measurements privately. Install only the specified development revision. No release yet.
+
+## Offline test gates
+
+| Case | Expected result |
+| --- | --- |
+| Known synthetic 15-byte frame | Valid observation; no raw credential disclosure |
+| Missing manufacturer data; wrong ID/model; short or unsupported length | Ignore/count safely, no exception |
+| Unknown tail or status | Unknown observation, no guessed meaning |
+| Duplicate frame from one/multiple proxies | No duplicate logical observation |
+| Sequence changes with unchanged access metadata | No inferred new access |
+| Same credential across separate operations | Not permanently suppressed by credential-only deduplication |
+| Missing/out-of-order frames, wrap or device reset | Ambiguous / resync; no invented access |
+| Cached frame at setup or first frame after restart/reload | Baseline only |
+| Unavailable then reconnect | Rebaseline, no stale access |
+| Duplicate config entry, invalid address, unsupported model | Reject safely |
+| Setup failure, unload, reload | All subscriptions cancelled; no callback leak |
+| Privacy | Diagnostics/logs contain no raw payload, addresses, identities or credential identifiers |
+| Passive boundary | Mock registration requires PASSIVE and connectable=False; no client/scan/poll/GATT calls |
+
+Use synthetic fixtures and mocked HA Bluetooth callbacks. Test against the target HA version and supported Python. Unit tests do not establish radio coverage or real-life coexistence.
+
+## Real-installation test protocol (one stage at a time)
+
+| ID | Action | Acceptance |
+| --- | --- | --- |
+| R01 | Install and configure via UI; idle 10 minutes | Listener receives valid callbacks; no new native errors or connection requests |
+| R02 | Native HA lock/unlock and manual lock/unlock, at least 3 cycles each | Native behavior unchanged; no unsupported access attribution |
+| R03 | Keypad lock, PIN unlock and fingerprint A/B, at least 3 cycles each | Observed patterns compared with actual action privately |
+| R04 | Repeat same credential in separate cycles; alternate credentials | Record whether distinct operations can be distinguished |
+| R05 | Move door only; idle; auto-lock if already configured | No access candidates solely from unrelated changes |
+| R06 | Observe with existing multiple proxies | No duplicate logical observation from source changes |
+| R07 | Reload custom entry, then planned HA restart | No old access promoted; new baseline; native resumes normally |
+| R08 | Observe natural reception gap/reconnect; simulate gaps offline first | No inferred missing event, conservative resync |
+| R09 | Disable/remove custom entry | Listener ceases, native integration unaffected |
+| R10 | Normal use for at least 24 hours | No unexplained native regression, errors, resource growth or false access claims |
+
+Do not deliberately disconnect working proxies, power-cycle the lock or force counter wrap in the production setup just to test. Prefer synthetic tests and naturally observed transitions. Facial recognition, NFC and other methods are later research, not current pass criteria.
+
+## Recording and privacy
+
+Private worksheet: test ID, tested commit, versions, relative time, intended action, pseudonymous credential A/B (never PIN or biometric material), expected native state, actual native state, callback/observation counts, candidate outcome, errors, pass/fail. Public reports: aggregates and synthetic or sanitized examples only, no MAC, complete raw frames, exact access timestamps, home layout, names or credential identifiers. Native debug logs may contain raw data; do not enable broadly or paste publicly. No access history exported by default.
+
+## Stop / rollback criteria
+
+Stop if native lock commands or state updates regress, additional BLE connection/scan activity is attributable to the custom component, callbacks leak, unexpected errors occur, or stale/duplicate access is inferred. Disable/remove the custom integration only; restore the previous custom-component revision and restart HA if necessary. Do not remove the native SwitchBot integration or re-pair devices. Verify native baseline before continuing.
+
+## Release gate
+
+All applicable offline and real checks pass and are recorded, privacy review complete, HACS layout validated, no unsupported features enabled, owner agrees. An observation is not authentication; no alarm-disarm automation is part of testing. No release until these conditions are met.
