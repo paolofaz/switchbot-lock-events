@@ -20,6 +20,7 @@ Manufacturer payloads of 15 bytes were observed in the lock parser logs. The tra
 | PIN unlock | 81 XX F0 | User-confirmed correlation in one recovered cycle |
 | Fingerprint unlock A | 83 XX F0 | User-confirmed correlation |
 | Fingerprint unlock B | 83 YY F0 | User-confirmed distinct fingerprint; XX and YY differ in this comparison |
+| NFC unlock | Not established | Untested / unavailable evidence |
 | Face recognition | Not established | Untested / unavailable evidence |
 
 XX/YY are placeholders, not actual values or a universal mapping. The same placeholder in different rows does not imply the same credential. Two experimental cycles are reported; this is one installation, not general validation. Physical door movement was reported to leave the last-access bytes unchanged. The keypad also advertises separately; its own observed payloads did not establish the access mechanism.
@@ -48,3 +49,7 @@ Repeat same PIN and same fingerprint over independent lock/unlock cycles; compar
 ## Safety boundary
 
 Advertisements are unauthenticated observations, can be missing or stale, and are not an audit trail or proof of identity. Never use them as the sole authorization to disarm an alarm or unlock a door. No replay/transmission experiments against the lock. No GATT, pairing changes, credential collection, polling or cloud requests.
+
+## v0.2.0 corroboration
+
+In the second controlled diagnostic trial the owner explicitly confirmed fingerprint unlock. Ten additional valid observations included two 80_xx_f0 and six 83_xx_f0 patterns, with sequence changes between successive observations. See TESTING.md. These are aggregate counts, not eight distinct keypad actions, and do not establish chronological ordering or a unique event boundary. Product scope is keypad action/method notifications only; general lock and door state remain the responsibility of native SwitchBot.
