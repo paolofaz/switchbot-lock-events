@@ -7,7 +7,7 @@ Status: planned tests, not executed. The research observations are recorded sepa
 - Record HA Core, ESPHome proxy and lock/keypad firmware versions, HA installation type, native integration status and number of proxies. Do not publish identifying details.
 - Keep a working physical entry method and test while someone is home. Do not change pairing or firmware for testing. Keep existing alarm safeguards; no automations based on this integration.
 - Back up HA configuration. Establish native baseline: state updates and normal authorized manual/keypad/HA operations, response delays and existing Bluetooth warnings. Use ordinary authorized access only.
-- Record commit SHA and baseline measurements privately. Install only the specified development revision. No release yet.
+- Record commit SHA and baseline measurements privately. Install only the specified experimental GitHub release via Marketplace; record its version and commit.
 
 ## Offline test gates
 
@@ -56,4 +56,4 @@ Stop if native lock commands or state updates regress, additional BLE connection
 
 ## Release gate
 
-All applicable offline and real checks pass and are recorded, privacy review complete, HACS layout validated, no unsupported features enabled, owner agrees. An observation is not authentication; no alarm-disarm automation is part of testing. No release until these conditions are met.
+Experimental 0.x releases require passing applicable offline checks and clear release notes. Real-installation tests happen after installation through Marketplace; record results before advancing. Stable 1.0.0 requires all applicable offline and real checks recorded, privacy review, Marketplace packaging validation, no unsupported features enabled and owner agreement. An observation is not authentication; no alarm-disarm automation is part of testing.
