@@ -57,3 +57,24 @@ class Observer:
             "expected_payload_length": self.expected_length,
             "live_expected_length_observed": self.expected_length > 0,
         }
+
+
+def native_lock_ultra_address(sensor_type: str | None, address: str | None) -> str | None:
+    """Accept only the native integration's exact Lock Ultra model identifier."""
+    if sensor_type != "lock_ultra" or not isinstance(address, str):
+        return None
+    address = address.strip().upper()
+    # HA Bluetooth addresses are MAC addresses or platform-specific UUIDs.
+    from re import fullmatch
+    from uuid import UUID
+
+    if fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", address):
+        return address
+    if fullmatch(r"[0-9A-F]{12}", address):
+        return ":".join(address[i:i + 2] for i in range(0, 12, 2))
+    try:
+        if len(address) == 36:
+            return str(UUID(address)).upper()
+    except ValueError:
+        pass
+    return None

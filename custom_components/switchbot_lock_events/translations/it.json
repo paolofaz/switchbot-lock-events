@@ -3,18 +3,18 @@
     "step": {
       "user": {
         "title": "Seleziona SwitchBot Lock Ultra",
-        "description": "Sono elencati solo i dispositivi già visibili nella cache Bluetooth di Home Assistant. Non viene richiesta alcuna scansione o connessione.",
+        "description": "Seleziona una Lock Ultra già configurata in SwitchBot Bluetooth oppure riconosciuta nella cache Bluetooth. Nessuna scansione o connessione viene richiesta.",
         "data": {
           "address": "Lock Ultra"
         }
       }
     },
     "error": {
-      "device_not_found": "Dispositivo non più visibile nella cache Bluetooth."
+      "device_not_found": "Dispositivo non più disponibile nella configurazione locale."
     },
     "abort": {
       "already_configured": "Questa serratura è già configurata.",
-      "no_devices_found": "Nessuna Lock Ultra non configurata con identificativo modello riconosciuto è attualmente visibile. Riprova dopo il normale utilizzo della serratura."
+      "no_devices_found": "Nessuna Lock Ultra non configurata trovata nella configurazione SwitchBot Bluetooth o nella cache Bluetooth. Verifica che la serratura sia configurata nell'integrazione nativa."
     }
   }
 }

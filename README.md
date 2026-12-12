@@ -4,13 +4,13 @@
 
 A passive companion to Home Assistant's native SwitchBot Bluetooth integration. Initial target: SwitchBot Lock Ultra with Keypad Vision E265. This stage only counts HA advertisement callbacks; it does not interpret access events or create entities.
 
-No extra scanner, active scan request, Bluetooth connection, GATT, polling, cloud calls, pairing changes or shared cache mutation. Uses HA Bluetooth callbacks (PASSIVE, connectable=False, replay disabled); config flow reads only the existing cache. Other integrations retain their existing scanning and connection behavior.
+No extra scanner, active scan request, Bluetooth connection, GATT, polling, cloud calls, pairing changes or shared cache mutation. Uses HA Bluetooth callbacks (PASSIVE, connectable=False, replay disabled); config flow reads existing native device metadata and the Bluetooth cache. Other integrations retain their existing scanning and connection behavior.
 
-## Version 0.1.0
+## Version 0.1.1
 
-Target API inspected: HA Core 2026.11.1. No older-version support claimed. Install through Home Assistant Settings > Marketplace: add `https://github.com/paolofaz/switchbot-lock-events` as a custom repository, category Integration, then install release v0.1.0 and restart Home Assistant if requested. Use Marketplace updates for subsequent versions. Follow TESTING.md. Do not replace the native SwitchBot integration.
+Target API inspected: HA Core 2026.11.1. No older-version support claimed. Install through Home Assistant Settings > Marketplace: add `https://github.com/paolofaz/switchbot-lock-events` as a custom repository, category Integration, then install release v0.1.1 and restart Home Assistant if requested. Use Marketplace updates for subsequent versions. Follow TESTING.md. Do not replace the native SwitchBot integration.
 
-Add the integration through Settings > Devices & services > Add integration > SwitchBot Lock Events. Select a Lock Ultra observed in the cache. If not listed, use the lock normally and retry; do not trigger active scanning. This first iteration deliberately requires a known model marker; no manual fallback yet.
+Add the integration through Settings > Devices & services > Add integration > SwitchBot Lock Events. Select a Lock Ultra already configured in the native SwitchBot Bluetooth integration or recognized in the existing cache. The native configuration is read only for its model and Bluetooth address; no credentials are read or copied. If not listed, check the native integration. No active scanning or manual address fallback.
 
 Download integration diagnostics before and after a normal authorized lock/unlock. It contains only aggregate callback counts; no raw payload, address, PIN, credential ID or event timestamps. A count is not an access event or a count of all RF advertisements. Counters reset on reload/restart. No automatic event or entity in this stage. Remove/disable only this custom integration to roll back.
 

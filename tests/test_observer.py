@@ -13,7 +13,7 @@ package.__path__ = [str(root)]
 sys.modules[package.__name__] = package
 
 from switchbot_lock_events.const import MANUFACTURER_ID, SERVICE_UUIDS
-from switchbot_lock_events.observer import Observer, is_lock_ultra
+from switchbot_lock_events.observer import Observer, is_lock_ultra, native_lock_ultra_address
 
 
 class ObserverTests(unittest.TestCase):
@@ -42,6 +42,14 @@ class ObserverTests(unittest.TestCase):
             "expected_payload_length": 2,
             "live_expected_length_observed": True,
         })
+
+    def test_native_model_metadata(self):
+        self.assertEqual(native_lock_ultra_address("lock_ultra", "aa:bb:cc:dd:ee:ff"), "AA:BB:CC:DD:EE:FF")
+        self.assertEqual(native_lock_ultra_address("lock_ultra", "aabbccddeeff"), "AA:BB:CC:DD:EE:FF")
+        for model in ("lock_ultra_max", "lock_pro", "keypad_vision", None):
+            self.assertIsNone(native_lock_ultra_address(model, "AA:BB:CC:DD:EE:FF"))
+        for address in (None, "", "invalid"):
+            self.assertIsNone(native_lock_ultra_address("lock_ultra", address))
 
     def test_new_session(self):
         obs = Observer(started=100)
