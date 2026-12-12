@@ -57,3 +57,9 @@ Stop if native lock commands or state updates regress, additional BLE connection
 ## Release gate
 
 Experimental 0.x releases require passing applicable offline checks and clear release notes. Real-installation tests happen after installation through Marketplace; record results before advancing. Stable 1.0.0 requires all applicable offline and real checks recorded, privacy review, Marketplace packaging validation, no unsupported features enabled and owner agreement. An observation is not authentication; no alarm-disarm automation is part of testing.
+
+## Experimental results (2026-12-12)
+
+- v0.1.0: initial discovery failed due to the restrictive cache model-marker requirement.
+- v0.1.1: HA Container 2026.12.2 / Python 3.14.10; configuration and diagnostics succeeded. Five fresh callbacks with expected 15-byte payloads after a Bluetooth lock/unlock trial, no missing/short data or stale callbacks. Owner reported native operation appeared normal. Limited smoke test only, not the full coexistence or restart gate.
+- v0.2.0: pending real validation. Compare aggregate lock-state counts before and after a normal authorized lock/unlock, then manual operation; tail patterns are observations, not access events. No keypad testing required for this first trial.

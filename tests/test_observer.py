@@ -12,6 +12,7 @@ package = types.ModuleType("switchbot_lock_events")
 package.__path__ = [str(root)]
 sys.modules[package.__name__] = package
 
+from switchbot_lock_events.parser import parse
 from switchbot_lock_events.const import MANUFACTURER_ID, SERVICE_UUIDS
 from switchbot_lock_events.observer import Observer, is_lock_ultra, native_lock_ultra_address
 
@@ -41,6 +42,16 @@ class ObserverTests(unittest.TestCase):
             "unexpected_payload_length": 1,
             "expected_payload_length": 2,
             "live_expected_length_observed": True,
+            "parser": {
+                "lock_state_observations": {"locked": 2},
+                "door_state_observations": {"closed": 2},
+                "tail_pattern_observations": {"00_00_00": 2},
+                "final_byte_observations": {"00": 2},
+                "nonzero_credential_byte_observations": 0,
+                "sequence_changes": 0,
+                "sequence_repeats": 1,
+                "ignored_out_of_order_observations": 0,
+            },
         })
 
     def test_native_model_metadata(self):
@@ -50,6 +61,45 @@ class ObserverTests(unittest.TestCase):
             self.assertIsNone(native_lock_ultra_address(model, "AA:BB:CC:DD:EE:FF"))
         for address in (None, "", "invalid"):
             self.assertIsNone(native_lock_ultra_address("lock_ultra", address))
+
+    def test_parser(self):
+        for size in (0, 12, 14, 16):
+            self.assertIsNone(parse(bytes(size)))
+        frame = bytearray(15)
+        frame[6] = 255
+        frame[7] = 0x88
+        frame[8] = 0x10
+        frame[12:] = bytes((0x83, 0x42, 0xF0))
+        result = parse(bytes(frame))
+        self.assertEqual(result.sequence, 255)
+        self.assertEqual(result.lock_state, "unlocked")
+        self.assertTrue(result.door_open)
+        self.assertEqual(result.tail_pattern, "83_xx_f0")
+        self.assertTrue(result.credential_byte_nonzero)
+        self.assertFalse(hasattr(result, "credential_id"))
+        frame[7] = 0x78
+        frame[12] = 0xFE
+        self.assertEqual(parse(bytes(frame)).lock_state, "unknown")
+        self.assertEqual(parse(bytes(frame)).tail_pattern, "other")
+        frame[12] = 0x83
+        frame[14] = 0xFE
+        self.assertEqual(parse(bytes(frame)).tail_pattern, "other")
+
+    def test_aggregate_sequence_and_order(self):
+        obs = Observer(started=100)
+        frame = bytearray(15)
+        frame[6] = 255
+        obs.observe(101, {MANUFACTURER_ID: bytes(frame)})
+        frame[6] = 0
+        frame[7] = 8
+        obs.observe(102, {MANUFACTURER_ID: bytes(frame)})
+        obs.observe(103, {MANUFACTURER_ID: bytes(frame)})
+        obs.observe(101.5, {MANUFACTURER_ID: bytes(frame)})
+        counts = obs.diagnostics()["parser"]
+        self.assertEqual(counts["sequence_changes"], 1)
+        self.assertEqual(counts["sequence_repeats"], 1)
+        self.assertEqual(counts["ignored_out_of_order_observations"], 1)
+        self.assertEqual(counts["lock_state_observations"], {"locked": 1, "unlocked": 2})
 
     def test_new_session(self):
         obs = Observer(started=100)

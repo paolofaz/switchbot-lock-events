@@ -1,9 +1,10 @@
 """Pure, bounded diagnostic helpers; no Bluetooth or HA dependencies."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Mapping
 
 from .const import LOCK_ULTRA_MARKERS, MANUFACTURER_ID, OBSERVED_PAYLOAD_LENGTH, SERVICE_UUIDS
+from .parser import parse
 
 
 def is_lock_ultra(service_data: Mapping[str, bytes]) -> bool:
@@ -33,6 +34,17 @@ class Observer:
     unexpected_length: int = 0
     expected_length: int = 0
 
+    lock_states: dict[str, int] = field(default_factory=dict)
+    door_states: dict[str, int] = field(default_factory=dict)
+    tail_patterns: dict[str, int] = field(default_factory=dict)
+    final_byte_patterns: dict[str, int] = field(default_factory=dict)
+    credential_byte_nonzero: int = 0
+    sequence_changes: int = 0
+    sequence_repeats: int = 0
+    out_of_order: int = 0
+    _last_sequence: int | None = None
+    _last_seen: float | None = None
+
     def observe(self, observed_at: float, manufacturer_data: Mapping[int, bytes]) -> None:
         """Aggregate only; do not retain raw frames or credential values."""
         self.received += 1
@@ -46,8 +58,29 @@ class Observer:
             self.unexpected_length += 1
         else:
             self.expected_length += 1
+            observation = parse(payload)
+            if observation is None:
+                return
+            if self._last_seen is not None and observed_at < self._last_seen:
+                self.out_of_order += 1
+                return
+            self._last_seen = observed_at
+            if self._last_sequence is not None:
+                if observation.sequence == self._last_sequence:
+                    self.sequence_repeats += 1
+                else:
+                    self.sequence_changes += 1
+            self._last_sequence = observation.sequence
+            for counts, key in (
+                (self.lock_states, observation.lock_state),
+                (self.door_states, "open" if observation.door_open else "closed"),
+                (self.tail_patterns, observation.tail_pattern),
+                (self.final_byte_patterns, observation.final_byte_pattern),
+            ):
+                counts[key] = counts.get(key, 0) + 1
+            self.credential_byte_nonzero += int(observation.credential_byte_nonzero)
 
-    def diagnostics(self) -> dict[str, int | bool]:
+    def diagnostics(self) -> dict[str, object]:
         """Export only non-identifying aggregate counts."""
         return {
             "received_callbacks": self.received,
@@ -56,6 +89,16 @@ class Observer:
             "unexpected_payload_length": self.unexpected_length,
             "expected_payload_length": self.expected_length,
             "live_expected_length_observed": self.expected_length > 0,
+            "parser": {
+                "lock_state_observations": dict(self.lock_states),
+                "door_state_observations": dict(self.door_states),
+                "tail_pattern_observations": dict(self.tail_patterns),
+                "final_byte_observations": dict(self.final_byte_patterns),
+                "nonzero_credential_byte_observations": self.credential_byte_nonzero,
+                "sequence_changes": self.sequence_changes,
+                "sequence_repeats": self.sequence_repeats,
+                "ignored_out_of_order_observations": self.out_of_order,
+            },
         }
 
 
