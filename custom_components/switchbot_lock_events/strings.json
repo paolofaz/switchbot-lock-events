@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Select SwitchBot Lock Ultra",
+        "description": "Only devices already visible in the Home Assistant Bluetooth cache are listed. No scan or connection is requested.",
+        "data": {
+          "address": "Lock Ultra"
+        }
+      }
+    },
+    "error": {
+      "device_not_found": "Device no longer visible in the Bluetooth cache."
+    },
+    "abort": {
+      "already_configured": "This lock is already configured.",
+      "no_devices_found": "No unconfigured Lock Ultra with a recognized model marker is currently visible. Try again after normal lock activity."
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "domain": "switchbot_lock_events",
+  "name": "SwitchBot Lock Events",
+  "codeowners": [
+    "@paolofaz"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth_adapters"
+  ],
+  "documentation": "https://github.com/paolofaz/switchbot-lock-events",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/paolofaz/switchbot-lock-events/issues",
+  "version": "0.1.0-dev.1"
+}
