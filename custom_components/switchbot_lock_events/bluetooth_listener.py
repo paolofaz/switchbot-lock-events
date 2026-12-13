@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 
 from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth.match import BluetoothCallbackMatcher
@@ -18,6 +19,18 @@ class PassiveListener:
 
     def __init__(self) -> None:
         self.observer = Observer(started=time.monotonic())
+        self._listeners: set[Callable[[], None]] = set()
+
+    @callback
+    def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Subscribe to local updates; never register a second BLE callback."""
+        self._listeners.add(listener)
+
+        @callback
+        def remove() -> None:
+            self._listeners.discard(listener)
+
+        return remove
 
     @callback
     def async_start(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -43,3 +56,5 @@ class PassiveListener:
     ) -> None:
         """Inspect the received metadata only; never send or request data."""
         self.observer.observe(service_info.time, service_info.manufacturer_data)
+        for listener in tuple(self._listeners):
+            listener()

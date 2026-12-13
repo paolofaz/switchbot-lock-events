@@ -73,3 +73,7 @@ One EventEntity per lock. Confirm exactly one notification per distinct observed
 ## v0.3.0 diagnostic trial
 
 The trace shows only the latest 50 accepted observations, relative ordinal, sequence delta, state bits, redacted tail category and experimental pattern-run start. A first observation after startup/invalid data is a baseline. No actual HA event is emitted. Compare the trace with isolated ordinary keypad lock and fingerprint unlock, then manual/HA operations and repeated same-method unlocks. Pattern change alone is not proof of success; same-pattern consecutive operations or stale metadata after gaps may not be distinguishable. Use findings to refine minimal correlation before implementing EventEntity. Export is private diagnostic data; share sanitized excerpts only. NFC/face patterns remain unknown.
+
+## v0.3.1 optional diagnostic sensor
+
+Verify the entity is disabled by default, can be enabled without re-adding the integration, updates only on received Bluetooth callbacks, exposes compact counters matching downloaded diagnostics, and can be disabled or unloaded without affecting the passive observer. It has no trace or exact credential values. Recorder may persist attributes if enabled; exclude the entity from Recorder if desired. v0.3.0 real correlation trials are still pending; use this release for those same trials.

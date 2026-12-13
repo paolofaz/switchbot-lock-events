@@ -16,5 +16,12 @@
       "already_configured": "This lock is already configured.",
       "no_devices_found": "No unconfigured Lock Ultra found in native SwitchBot Bluetooth configuration or the Bluetooth cache. Check the native integration."
     }
+  },
+  "entity": {
+    "sensor": {
+      "keypad_debug": {
+        "name": "Debug"
+      }
+    }
   }
 }

@@ -147,6 +147,29 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(data["pattern_run_starts"], {})
         self.assertEqual(data["trace"][-1]["reason"], "baseline")
 
+    def test_debug_summary_is_compact_and_retains_last_candidate(self):
+        obs = Observer(started=100)
+        frame = bytearray(15)
+        self.assertIsNone(obs.debug_summary()["last_candidate"])
+        self.assertIsNone(obs.debug_summary()["last_pattern"])
+        for seq, method in ((1, 0), (2, 0x80), (3, 0x80), (4, 0x83), (5, 0)):
+            frame[6] = seq
+            frame[12:] = bytes((method, 0x42 if method == 0x83 else 0, 0xf0 if method else 0))
+            obs.observe(100 + seq, {MANUFACTURER_ID: bytes(frame)})
+        obs.observe(106, {})
+        data = obs.debug_summary()
+        self.assertEqual(obs.received, 6)
+        self.assertEqual(data["valid_length_callbacks"], 5)
+        self.assertEqual(data["ignored_callbacks"], 1)
+        self.assertEqual(data["candidate_locked"], 1)
+        self.assertEqual(data["candidate_fingerprint_unlocked"], 1)
+        self.assertEqual(data["candidate_pin_unlocked"], 0)
+        self.assertEqual(data["last_candidate"], "fingerprint_unlocked")
+        self.assertEqual(data["last_pattern"], "00_00_00")
+        self.assertNotIn("trace", data)
+        self.assertNotIn("credential_id", data)
+        self.assertEqual(Observer(started=200).debug_summary()["candidate_locked"], 0)
+
     def test_new_session(self):
         obs = Observer(started=100)
         obs.observe(101, {MANUFACTURER_ID: bytes(15)})

@@ -16,5 +16,12 @@
       "already_configured": "Questa serratura è già configurata.",
       "no_devices_found": "Nessuna Lock Ultra non configurata trovata nella configurazione SwitchBot Bluetooth o nella cache Bluetooth. Verifica che la serratura sia configurata nell'integrazione nativa."
     }
+  },
+  "entity": {
+    "sensor": {
+      "keypad_debug": {
+        "name": "Diagnostica"
+      }
+    }
   }
 }

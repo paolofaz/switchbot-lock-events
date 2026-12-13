@@ -23,6 +23,7 @@ class KeypadTrace:
         self._starts: Counter[str] = Counter()
         self._repeated_patterns = 0
         self._baselines = 0
+        self._last_candidate: str | None = None
 
     def reset_baseline(self) -> None:
         """Do not bridge an invalid or ambiguous reception boundary."""
@@ -51,6 +52,7 @@ class KeypadTrace:
             reason = "experimental_pattern_start"
             candidate = PATTERNS[pattern]
             self._starts[candidate] += 1
+            self._last_candidate = candidate
         else:
             reason = "non_keypad_pattern"
 
@@ -67,6 +69,23 @@ class KeypadTrace:
         })
         # No raw frames, credential values, addresses or timestamps retained.
         self._previous = observation if pattern in KNOWN else None
+
+    def debug_summary(self) -> dict:
+        """Small snapshot; do not copy the full trace into entity attributes."""
+        row = self._rows[-1] if self._rows else {}
+        return {
+            "last_candidate": self._last_candidate,
+            "last_pattern": row.get("tail_pattern"),
+            "last_sequence_delta": row.get("sequence_delta"),
+            "last_reason": row.get("reason"),
+            "last_lock_state": row.get("lock_state"),
+            "last_door_open": row.get("door_open"),
+            "candidate_locked": self._starts["locked"],
+            "candidate_fingerprint_unlocked": self._starts["fingerprint_unlocked"],
+            "candidate_pin_unlocked": self._starts["pin_unlocked"],
+            "repeated_keypad_patterns": self._repeated_patterns,
+            "baselines": self._baselines,
+        }
 
     def diagnostics(self) -> dict:
         return {

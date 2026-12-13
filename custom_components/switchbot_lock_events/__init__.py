@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .bluetooth_listener import PassiveListener
 
+PLATFORMS = [Platform.SENSOR]
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Start one passive subscription, with no entities or services."""
+    """Start the passive listener and optional diagnostic sensor."""
     listener = PassiveListener()
-    listener.async_start(hass, entry)
     entry.runtime_data = listener
+    listener.async_start(hass, entry)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """HA runs the registered unload callbacks after successful unload."""
-    return True
+    """Unload entities; HA then cancels the BLE subscription."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

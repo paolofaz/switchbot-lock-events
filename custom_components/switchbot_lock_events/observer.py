@@ -86,6 +86,20 @@ class Observer:
             self.credential_byte_nonzero += int(observation.credential_byte_nonzero)
             self._keypad.observe(observation)
 
+    def debug_summary(self) -> dict[str, object]:
+        """Return a compact, non-identifying snapshot for the optional sensor."""
+        return {
+            "experimental_only": True,
+            "valid_length_callbacks": self.expected_length,
+            "ignored_callbacks": (
+                self.stale + self.missing_manufacturer_data
+                + self.unexpected_length + self.out_of_order
+            ),
+            "sequence_changes": self.sequence_changes,
+            "sequence_repeats": self.sequence_repeats,
+            **self._keypad.debug_summary(),
+        }
+
     def diagnostics(self) -> dict[str, object]:
         """Export only non-identifying aggregate counts."""
         return {
