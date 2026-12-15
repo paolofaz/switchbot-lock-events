@@ -15,28 +15,16 @@ from .observer import Observer
 
 
 class PassiveListener:
-    """One local, diagnostic-only subscription per configured address."""
+    """One local passive subscription per configured address."""
 
     def __init__(self) -> None:
         self.observer = Observer(started=time.monotonic())
-        self._listeners: set[Callable[[], None]] = set()
         self._event_listeners: set[Callable[[str], None]] = set()
         self.delivered_events = 0
 
     @callback
-    def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
-        """Subscribe to local updates; never register a second BLE callback."""
-        self._listeners.add(listener)
-
-        @callback
-        def remove() -> None:
-            self._listeners.discard(listener)
-
-        return remove
-
-    @callback
     def async_add_event_listener(self, listener: Callable[[str], None]) -> Callable[[], None]:
-        """Subscribe to new confirmed observations only; never replay."""
+        """Subscribe to new keypad notifications only; never replay."""
         self._event_listeners.add(listener)
 
         @callback
@@ -78,5 +66,3 @@ class PassiveListener:
             for listener in tuple(self._event_listeners):
                 listener(event)
             self.delivered_events += 1
-        for listener in tuple(self._listeners):
-            listener()

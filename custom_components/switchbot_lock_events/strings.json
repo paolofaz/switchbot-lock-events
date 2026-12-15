@@ -18,11 +18,6 @@
     }
   },
   "entity": {
-    "sensor": {
-      "keypad_debug": {
-        "name": "Debug"
-      }
-    },
     "event": {
       "keypad": {
         "name": "Keypad events",
