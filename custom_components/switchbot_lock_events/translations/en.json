@@ -22,6 +22,20 @@
       "keypad_debug": {
         "name": "Debug"
       }
+    },
+    "event": {
+      "keypad": {
+        "name": "Keypad events",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Locked",
+              "fingerprint_unlocked": "Fingerprint unlocked",
+              "pin_unlocked": "PIN unlocked"
+            }
+          }
+        }
+      }
     }
   }
 }

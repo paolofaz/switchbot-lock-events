@@ -20,6 +20,8 @@ class PassiveListener:
     def __init__(self) -> None:
         self.observer = Observer(started=time.monotonic())
         self._listeners: set[Callable[[], None]] = set()
+        self._event_listeners: set[Callable[[str], None]] = set()
+        self.delivered_events = 0
 
     @callback
     def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -29,6 +31,17 @@ class PassiveListener:
         @callback
         def remove() -> None:
             self._listeners.discard(listener)
+
+        return remove
+
+    @callback
+    def async_add_event_listener(self, listener: Callable[[str], None]) -> Callable[[], None]:
+        """Subscribe to new confirmed observations only; never replay."""
+        self._event_listeners.add(listener)
+
+        @callback
+        def remove() -> None:
+            self._event_listeners.discard(listener)
 
         return remove
 
@@ -55,6 +68,10 @@ class PassiveListener:
         change: bluetooth.BluetoothChange,
     ) -> None:
         """Inspect the received metadata only; never send or request data."""
-        self.observer.observe(service_info.time, service_info.manufacturer_data)
+        event = self.observer.observe(service_info.time, service_info.manufacturer_data)
+        if event is not None and self._event_listeners:
+            for listener in tuple(self._event_listeners):
+                listener(event)
+            self.delivered_events += 1
         for listener in tuple(self._listeners):
             listener()

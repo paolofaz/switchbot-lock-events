@@ -37,6 +37,7 @@ class ObserverTests(unittest.TestCase):
         obs.observe(104, frame)
         diagnostics = obs.diagnostics()
         diagnostics.pop("keypad_diagnostics")
+        diagnostics.pop("keypad_events")
         self.assertEqual(diagnostics, {
             "received_callbacks": 6,
             "ignored_pre_start_callbacks": 2,
@@ -169,6 +170,48 @@ class ObserverTests(unittest.TestCase):
         self.assertNotIn("trace", data)
         self.assertNotIn("credential_id", data)
         self.assertEqual(Observer(started=200).debug_summary()["candidate_locked"], 0)
+
+    def test_confirmed_keypad_operations(self):
+        obs = Observer(started=100)
+        frame = bytearray(15)
+        # Synthetic sequence representing the observed transition types.
+        actions = [(6, 0), (2, 0x80), (0, 0x80),
+                   (3, 0x83), (1, 0x83), (6, 0x83),
+                   (2, 0), (0, 0), (3, 0x83), (1, 0x83), (6, 0x83),
+                   (2, 0x80), (0, 0x80), (3, 0x81), (1, 0x81), (6, 0x81)]
+        events = []
+        for i, (state, method) in enumerate(actions, 1):
+            frame[6] = i
+            frame[7] = state << 3
+            frame[12:] = bytes((method, 0x42 if method in (0x81, 0x83) else 0, 0xf0 if method else 0))
+            event = obs.observe(100 + i, {MANUFACTURER_ID: bytes(frame)})
+            if event:
+                events.append(event)
+            self.assertIsNone(obs.observe(100 + i + 0.1, {MANUFACTURER_ID: bytes(frame)}))
+        self.assertEqual(events, ["locked", "fingerprint_unlocked", "fingerprint_unlocked", "locked", "pin_unlocked"])
+        self.assertEqual(obs.diagnostics()["keypad_events"]["confirmed_operations"],
+                         {"locked": 2, "fingerprint_unlocked": 2, "pin_unlocked": 1})
+
+    def test_no_events_on_startup_gap_failed_or_stale(self):
+        def run(rows):
+            obs = Observer(started=100)
+            result = []
+            for t, seq, state, method in rows:
+                frame = bytearray(15)
+                frame[6] = seq
+                frame[7] = state << 3
+                frame[12:] = bytes((method, 0x42 if method == 0x83 else 0, 0xf0 if method else 0))
+                event = obs.observe(t, {MANUFACTURER_ID: bytes(frame)})
+                if event:
+                    result.append(event)
+            return result
+        self.assertEqual(run([(101, 1, 3, 0x83), (102, 2, 1, 0x83)]), [])
+        self.assertEqual(run([(101, 1, 0, 0), (102, 3, 3, 0x83), (103, 4, 1, 0x83)]), [])
+        self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (103, 3, 5, 0x83), (104, 4, 1, 0x83)]), [])
+        self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (120, 3, 1, 0x83)]), [])
+        self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (99, 3, 1, 0x83), (103, 3, 1, 0x83)]), [])
+        self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0), (103, 3, 1, 0)]), [])
+        self.assertEqual(run([(101, 255, 0, 0), (102, 0, 3, 0x83), (103, 1, 1, 0x83)]), ["fingerprint_unlocked"])
 
     def test_new_session(self):
         obs = Observer(started=100)

@@ -22,6 +22,20 @@
       "keypad_debug": {
         "name": "Diagnostica"
       }
+    },
+    "event": {
+      "keypad": {
+        "name": "Eventi tastierino",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Bloccato",
+              "fingerprint_unlocked": "Sbloccato con impronta",
+              "pin_unlocked": "Sbloccato con PIN"
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -6,6 +6,7 @@ from typing import Mapping
 from .const import LOCK_ULTRA_MARKERS, MANUFACTURER_ID, OBSERVED_PAYLOAD_LENGTH, SERVICE_UUIDS
 from .parser import parse
 from .correlation import KeypadTrace
+from .keypad_events import KeypadEvents
 
 
 def is_lock_ultra(service_data: Mapping[str, bytes]) -> bool:
@@ -46,20 +47,24 @@ class Observer:
     _last_sequence: int | None = None
     _last_seen: float | None = None
     _keypad: KeypadTrace = field(default_factory=KeypadTrace)
+    _events: KeypadEvents = field(default_factory=KeypadEvents)
 
-    def observe(self, observed_at: float, manufacturer_data: Mapping[int, bytes]) -> None:
+    def observe(self, observed_at: float, manufacturer_data: Mapping[int, bytes]) -> str | None:
         """Aggregate only; do not retain raw frames or credential values."""
         self.received += 1
         if observed_at <= self.started:
             self.stale += 1
-            return
+            self._events.reset()
+            return None
         payload = manufacturer_data.get(MANUFACTURER_ID)
         if payload is None:
             self.missing_manufacturer_data += 1
             self._keypad.reset_baseline()
+            self._events.reset()
         elif len(payload) != OBSERVED_PAYLOAD_LENGTH:
             self.unexpected_length += 1
             self._keypad.reset_baseline()
+            self._events.reset()
         else:
             self.expected_length += 1
             observation = parse(payload)
@@ -68,7 +73,8 @@ class Observer:
             if self._last_seen is not None and observed_at < self._last_seen:
                 self.out_of_order += 1
                 self._keypad.reset_baseline()
-                return
+                self._events.reset()
+                return None
             self._last_seen = observed_at
             if self._last_sequence is not None:
                 if observation.sequence == self._last_sequence:
@@ -85,6 +91,8 @@ class Observer:
                 counts[key] = counts.get(key, 0) + 1
             self.credential_byte_nonzero += int(observation.credential_byte_nonzero)
             self._keypad.observe(observation)
+            return self._events.observe(observation, observed_at)
+        return None
 
     def debug_summary(self) -> dict[str, object]:
         """Return a compact, non-identifying snapshot for the optional sensor."""
@@ -98,6 +106,7 @@ class Observer:
             "sequence_changes": self.sequence_changes,
             "sequence_repeats": self.sequence_repeats,
             **self._keypad.debug_summary(),
+            **self._events.diagnostics(),
         }
 
     def diagnostics(self) -> dict[str, object]:
@@ -110,6 +119,7 @@ class Observer:
             "expected_payload_length": self.expected_length,
             "live_expected_length_observed": self.expected_length > 0,
             "keypad_diagnostics": self._keypad.diagnostics(),
+            "keypad_events": self._events.diagnostics(),
             "parser": {
                 "lock_state_observations": dict(self.lock_states),
                 "door_state_observations": dict(self.door_states),

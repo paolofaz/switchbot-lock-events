@@ -14,7 +14,7 @@ Passive consumption of Home Assistant's Bluetooth stream only. No extra BLE conn
 | 0.1.0 | Config flow and passive address-filtered listener; memory-only aggregate diagnostics; unload | Receives existing advertisements, no extra radio operations, no native regression |
 | 0.x — parser | Pure parser for known layout; safe unknown/short-packet handling; diagnostic observations only | Synthetic tests and real observations agree |
 | 0.3.0 — keypad correlation | Bounded ordered diagnostic observations; derive minimal keypad-only event gating | Isolated keypad trials, repeated same method, restart/reload and non-keypad negative controls |
-| 0.x — keypad events | One HA EventEntity per lock; only experimentally validated keypad action types | No duplicates or stale events in acceptance trials; no manual/Bluetooth/door-only events |
+| 0.4.0 — keypad events | One HA EventEntity per lock; only experimentally validated keypad action types | No duplicates or stale events in acceptance trials; no manual/Bluetooth/door-only events |
 | 1.0.0 | First stable release | All applicable TESTING gates pass; owner agrees to stable designation |
 | Later | Optional credential pseudonyms, NFC, facial recognition and additional models only after validation | Separate evidence and acceptance per feature |
 

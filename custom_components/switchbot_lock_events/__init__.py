@@ -1,4 +1,4 @@
-"""SwitchBot Lock Events: passive diagnostics only."""
+"""SwitchBot Lock Events: passive keypad events."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ from homeassistant.core import HomeAssistant
 
 from .bluetooth_listener import PassiveListener
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.EVENT]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Start the passive listener and optional diagnostic sensor."""
+    """Start one passive listener and forward local entities."""
     listener = PassiveListener()
     entry.runtime_data = listener
     listener.async_start(hass, entry)

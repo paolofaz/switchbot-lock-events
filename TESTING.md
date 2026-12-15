@@ -77,3 +77,11 @@ The trace shows only the latest 50 accepted observations, relative ordinal, sequ
 ## v0.3.1 optional diagnostic sensor
 
 Verify the entity is disabled by default, can be enabled without re-adding the integration, updates only on received Bluetooth callbacks, exposes compact counters matching downloaded diagnostics, and can be disabled or unloaded without affecting the passive observer. It has no trace or exact credential values. Recorder may persist attributes if enabled; exclude the entity from Recorder if desired. v0.3.0 real correlation trials are still pending; use this release for those same trials.
+
+## v0.3.1 keypad correlation trial (2026-12-15)
+
+16 valid ordered callbacks, one baseline, 15 consecutive sequence advances, eight repeated keypad patterns and exactly five expected candidates (two locks, two fingerprint unlocks, one PIN unlock). Each keypad candidate began with locking/unlocking and was followed by the corresponding locked/unlocked state. One observed non-keypad lock transition had a zero tail; owner also used Apple Home, but transport and exact attribution are not proven. Final reported lock and door-open transitions were not present in the trace; do not infer full reception. No issue in report. Same fingerprint repeated after an observed non-keypad lock was independently recognized.
+
+## v0.4.0 event trial
+
+Confirm one new EventEntity timestamp per observed completed keypad action and zero new events for manual/app/HA operations, door-only movement or repeated patterns. Compare confirmed_operations and delivered_events in diagnostics. First observation after setup is baseline; no replay. Verify reload/restart without producing a new timestamp (HA may restore the old one). Repeat fingerprint and PIN, and test normal reception gaps without forcing a connection. Initial conservative policy needs consecutive sequence transitions and observed motor completion within 15 seconds; missing packets may cause missed events. No security-sensitive automation. Real HA entity lifecycle and long-term coexistence remain unverified.
