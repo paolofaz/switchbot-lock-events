@@ -33,7 +33,9 @@
               "fingerprint_unlocked": "Fingerprint unlocked",
               "pin_unlocked": "PIN unlocked",
               "fingerprint_unlocking": "Fingerprint unlocking",
-              "pin_unlocking": "PIN unlocking"
+              "pin_unlocking": "PIN unlocking",
+              "nfc_unlocking": "NFC unlocking",
+              "face_unlocking": "Face unlocking"
             }
           }
         }

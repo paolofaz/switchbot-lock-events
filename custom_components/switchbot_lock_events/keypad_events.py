@@ -4,12 +4,14 @@ from collections import Counter
 
 from .parser import Observation
 
-EVENT_TYPES = ("locked", "fingerprint_unlocking", "pin_unlocking")
+EVENT_TYPES = ("locked", "fingerprint_unlocking", "pin_unlocking", "nfc_unlocking", "face_unlocking")
 # Only experimentally observed patterns. Unlock events describe motion, not success.
 RULES = {
     "80_xx_f0": ("locked", "locking", "locked", False),
     "83_xx_f0": ("fingerprint_unlocking", "unlocking", "unlocked", True),
     "81_xx_f0": ("pin_unlocking", "unlocking", "unlocked", True),
+    "82_xx_f0": ("nfc_unlocking", "unlocking", "unlocked", True),
+    "86_xx_f0": ("face_unlocking", "unlocking", "unlocked", False),
 }
 CONFIRM_WINDOW_SECONDS = 15
 
@@ -114,7 +116,7 @@ class KeypadEvents:
             "started_operations": {event: self.started[event] for event in EVENT_TYPES},
             "confirmed_operations": {
                 event: self.counts[event]
-                for event in ("locked", "fingerprint_unlocked", "pin_unlocked")
+                for event in ("locked", "fingerprint_unlocked", "pin_unlocked", "nfc_unlocked", "face_unlocked")
             },
             "pending_operation": self._pending[0] if self._pending else None,
             "cancelled_operations": self.cancelled,

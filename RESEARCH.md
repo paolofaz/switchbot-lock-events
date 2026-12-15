@@ -57,3 +57,7 @@ In the second controlled diagnostic trial the owner explicitly confirmed fingerp
 ### Face trial, v0.4.1
 
 Owner-confirmed face unlock produced three observations classified `other`, starting at unlocking and followed by unlocked and not_fully_locked; final byte category F0 and credential-byte nonzero flag false. The exact method byte was not retained in this version. No face mapping established yet.
+
+### v0.4.2 controlled face and NFC trials
+
+Distinct experimental face and NFC method categories were observed at motor start. In the tested already-unlocked NFC presentation the latch moved, with a different lock-state progression from a full unlock. No standalone credential presentation or toggle is established. Implement only notifications of observed locked-to-unlocking transitions, not latch-only motion or control. These observations are not authenticated proof of access.

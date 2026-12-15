@@ -191,7 +191,7 @@ class ObserverTests(unittest.TestCase):
             self.assertIsNone(obs.observe(100 + i + 0.1, {MANUFACTURER_ID: bytes(frame)}))
         self.assertEqual(events, ["locked", "fingerprint_unlocking", "fingerprint_unlocking", "locked", "pin_unlocking"])
         self.assertEqual(obs.diagnostics()["keypad_events"]["confirmed_operations"],
-                         {"locked": 2, "fingerprint_unlocked": 2, "pin_unlocked": 1})
+                         {"locked": 2, "fingerprint_unlocked": 2, "pin_unlocked": 1, "nfc_unlocked": 0, "face_unlocked": 0})
 
     def test_start_notifications_and_startup_gap_guards(self):
         def run(rows):
@@ -278,6 +278,43 @@ class ObserverTests(unittest.TestCase):
         frame[12:] = bytes((0xFE, 0, 0xF0))
         self.assertFalse(obs.seed_cache(95, {MANUFACTURER_ID: bytes(frame)}))
         self.assertFalse(obs.cache_baseline_seeded)
+
+    def test_face_nfc_and_latch_only_motion(self):
+        obs = Observer(started=100)
+        frame = bytearray(15)
+        def feed(seq, state, method, nonzero=False):
+            frame[6] = seq
+            frame[7] = state << 3
+            frame[12:] = bytes((method, 0x42 if nonzero else 0, 0xF0))
+            return obs.observe(100 + seq, {MANUFACTURER_ID: bytes(frame)})
+        # Synthetic transitions, not captured frames or credential values.
+        self.assertIsNone(feed(1, 0, 0x80))
+        self.assertEqual(feed(2, 3, 0x86), "face_unlocking")
+        self.assertIsNone(feed(3, 1, 0x86))
+        self.assertIsNone(feed(4, 6, 0x86))
+        self.assertIsNone(feed(5, 2, 0x80))
+        self.assertEqual(feed(6, 0, 0x80), "locked")
+        self.assertEqual(feed(7, 3, 0x82, True), "nfc_unlocking")
+        self.assertIsNone(feed(8, 1, 0x82, True))
+        self.assertIsNone(feed(9, 6, 0x82, True))
+        # A second presentation on an already unlocked lock is not a new unlock.
+        self.assertIsNone(feed(10, 3, 0x82, True))
+        self.assertIsNone(feed(11, 6, 0x82, True))
+        # A changed method on an already unlocked lock is also not a new unlock.
+        self.assertIsNone(feed(12, 3, 0x86))
+        self.assertIsNone(feed(13, 6, 0x86))
+        # The next actual lock/unlock pair must still be recognized.
+        self.assertIsNone(feed(14, 2, 0x80))
+        self.assertEqual(feed(15, 0, 0x80), "locked")
+        self.assertEqual(feed(16, 3, 0x82, True), "nfc_unlocking")
+        self.assertIsNone(feed(17, 1, 0x82, True))
+        data = obs.diagnostics()["keypad_events"]
+        self.assertEqual(data["started_operations"]["nfc_unlocking"], 2)
+        self.assertEqual(data["started_operations"]["face_unlocking"], 1)
+        self.assertEqual(data["confirmed_operations"]["nfc_unlocked"], 2)
+        self.assertEqual(data["confirmed_operations"]["face_unlocked"], 1)
+        self.assertEqual(data["confirmed_operations"]["locked"], 2)
+        self.assertEqual(data["cancelled_operations"], 0)
 
     def test_new_session(self):
         obs = Observer(started=100)

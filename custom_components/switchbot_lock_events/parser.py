@@ -8,7 +8,7 @@ LOCK_STATES = (
     "locked", "unlocked", "locking", "unlocking", "locking_stopped",
     "unlocking_stopped", "not_fully_locked", "half_locked",
 )
-TAIL_PATTERNS = {0x80: "80_xx_f0", 0x81: "81_xx_f0", 0x83: "83_xx_f0"}
+TAIL_PATTERNS = {0x80: "80_xx_f0", 0x81: "81_xx_f0", 0x83: "83_xx_f0", 0x82: "82_xx_f0", 0x86: "86_xx_f0"}
 
 
 @dataclass(frozen=True)

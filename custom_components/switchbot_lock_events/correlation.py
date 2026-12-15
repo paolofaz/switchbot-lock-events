@@ -9,6 +9,8 @@ PATTERNS = {
     "80_xx_f0": "locked",
     "81_xx_f0": "pin_unlocked",
     "83_xx_f0": "fingerprint_unlocked",
+    "82_xx_f0": "nfc_unlocked",
+    "86_xx_f0": "face_unlocked",
 }
 KNOWN = frozenset(PATTERNS) | {"00_00_00"}
 
@@ -85,6 +87,8 @@ class KeypadTrace:
             "candidate_locked": self._starts["locked"],
             "candidate_fingerprint_unlocked": self._starts["fingerprint_unlocked"],
             "candidate_pin_unlocked": self._starts["pin_unlocked"],
+            "candidate_nfc_unlocked": self._starts["nfc_unlocked"],
+            "candidate_face_unlocked": self._starts["face_unlocked"],
             "repeated_keypad_patterns": self._repeated_patterns,
             "baselines": self._baselines,
         }

@@ -33,7 +33,9 @@
               "fingerprint_unlocked": "Sbloccato con impronta",
               "pin_unlocked": "Sbloccato con PIN",
               "fingerprint_unlocking": "Sblocco con impronta in corso",
-              "pin_unlocking": "Sblocco con PIN in corso"
+              "pin_unlocking": "Sblocco con PIN in corso",
+              "nfc_unlocking": "Sblocco con NFC in corso",
+              "face_unlocking": "Sblocco con riconoscimento facciale in corso"
             }
           }
         }
