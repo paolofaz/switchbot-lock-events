@@ -63,6 +63,7 @@ class KeypadTrace:
             "lock_state": observation.lock_state,
             "door_open": observation.door_open,
             "tail_pattern": pattern,
+            "method_code": observation.method_code,
             "credential_byte_nonzero": observation.credential_byte_nonzero,
             "reason": reason,
             "candidate": candidate,
@@ -76,6 +77,7 @@ class KeypadTrace:
         return {
             "last_candidate": self._last_candidate,
             "last_pattern": row.get("tail_pattern"),
+            "last_method_code": row.get("method_code"),
             "last_sequence_delta": row.get("sequence_delta"),
             "last_reason": row.get("reason"),
             "last_lock_state": row.get("lock_state"),

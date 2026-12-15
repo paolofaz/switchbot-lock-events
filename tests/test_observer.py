@@ -45,6 +45,7 @@ class ObserverTests(unittest.TestCase):
             "unexpected_payload_length": 1,
             "expected_payload_length": 2,
             "live_expected_length_observed": True,
+            "cache_baseline_seeded": False,
             "parser": {
                 "lock_state_observations": {"locked": 2},
                 "door_state_observations": {"closed": 2},
@@ -231,6 +232,52 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(data["started_operations"]["fingerprint_unlocking"], 1)
         self.assertEqual(data["unlock_motion_duration_ms"], {"samples": 1, "last": 2250, "min": 2250, "max": 2250})
         self.assertIsNone(feed(105, 4, 6, 0x83))
+
+    def test_unknown_method_code_is_diagnostic_only(self):
+        obs = Observer(started=100)
+        frame = bytearray(15)
+        frame[7] = 3 << 3
+        frame[12:] = bytes((0xFE, 0x42, 0xF0))
+        self.assertIsNone(obs.observe(101, {MANUFACTURER_ID: bytes(frame)}))
+        row = obs.diagnostics()["keypad_diagnostics"]["trace"][0]
+        self.assertEqual(row["tail_pattern"], "other")
+        self.assertEqual(row["method_code"], "fe")
+        self.assertTrue(row["credential_byte_nonzero"])
+        self.assertNotIn("credential_id", row)
+        self.assertEqual(obs.debug_summary()["last_method_code"], "fe")
+        self.assertIsNone(parse(bytes(15)).method_code)
+
+    def test_cache_baseline_only_and_first_keypad_lock(self):
+        obs = Observer(started=100)
+        frame = bytearray(15)
+        frame[6] = 8
+        frame[7] = 6 << 3
+        self.assertTrue(obs.seed_cache(95, {MANUFACTURER_ID: bytes(frame)}))
+        self.assertEqual(obs.received, 0)
+        self.assertEqual(obs.diagnostics()["keypad_diagnostics"]["trace"], [])
+        self.assertTrue(obs.diagnostics()["cache_baseline_seeded"])
+        self.assertFalse(obs.seed_cache(96, {MANUFACTURER_ID: bytes(frame)}))
+        frame[6] = 9
+        frame[7] = 2 << 3
+        frame[12:] = bytes((0x80, 0, 0xF0))
+        self.assertIsNone(obs.observe(101, {MANUFACTURER_ID: bytes(frame)}))
+        frame[6] = 10
+        frame[7] = 0
+        self.assertEqual(obs.observe(102, {MANUFACTURER_ID: bytes(frame)}), "locked")
+
+    def test_cache_rejects_stale_future_moving_and_invalid(self):
+        obs = Observer(started=100)
+        frame = bytearray(15)
+        self.assertFalse(obs.seed_cache(69, {MANUFACTURER_ID: bytes(frame)}))
+        self.assertFalse(obs.seed_cache(101, {MANUFACTURER_ID: bytes(frame)}))
+        self.assertFalse(obs.seed_cache(95, {}))
+        self.assertFalse(obs.seed_cache(95, {MANUFACTURER_ID: bytes(14)}))
+        frame[7] = 3 << 3
+        self.assertFalse(obs.seed_cache(95, {MANUFACTURER_ID: bytes(frame)}))
+        frame[7] = 0
+        frame[12:] = bytes((0xFE, 0, 0xF0))
+        self.assertFalse(obs.seed_cache(95, {MANUFACTURER_ID: bytes(frame)}))
+        self.assertFalse(obs.cache_baseline_seeded)
 
     def test_new_session(self):
         obs = Observer(started=100)

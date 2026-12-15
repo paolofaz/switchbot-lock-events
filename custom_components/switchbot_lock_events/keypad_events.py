@@ -28,6 +28,18 @@ class KeypadEvents:
         self._duration_max: int | None = None
         self._duration_last: int | None = None
 
+    def seed_baseline(self, obs: Observation) -> bool:
+        """A stable known observation may seed context, never a pending event."""
+        if (
+            self._previous is not None
+            or self._pending is not None
+            or obs.lock_state not in {"locked", "unlocked", "not_fully_locked", "half_locked"}
+            or (obs.tail_pattern not in RULES and obs.tail_pattern != "00_00_00")
+        ):
+            return False
+        self._previous = obs
+        return True
+
     def reset(self) -> None:
         if self._pending is not None:
             self.cancelled += 1

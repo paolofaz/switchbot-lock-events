@@ -19,6 +19,7 @@ class Observation:
     tail_pattern: str
     credential_byte_nonzero: bool
     final_byte_pattern: str
+    method_code: str | None = None
 
 
 def parse(payload: bytes) -> Observation | None:
@@ -39,4 +40,6 @@ def parse(payload: bytes) -> Observation | None:
         tail_pattern=tail,
         credential_byte_nonzero=bool(payload[13]),
         final_byte_pattern={0: "00", 0xF0: "f0"}.get(payload[14], "other"),
+        # Diagnostic method byte only; never export the credential byte at offset 13.
+        method_code=f"{payload[12]:02x}" if payload[14] == 0xF0 else None,
     )

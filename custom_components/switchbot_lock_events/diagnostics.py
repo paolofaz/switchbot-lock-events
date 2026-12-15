@@ -9,7 +9,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict:
     """Return sanitized counts and trace, never address or raw advertisement."""
     return {
-        "stage": "0.4.1",
+        "stage": "0.4.2",
         "mode": "passive_keypad_events",
         "delivered_events": entry.runtime_data.delivered_events,
         **entry.runtime_data.observer.diagnostics(),

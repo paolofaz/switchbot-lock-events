@@ -53,3 +53,7 @@ Advertisements are unauthenticated observations, can be missing or stale, and ar
 ## v0.2.0 corroboration
 
 In the second controlled diagnostic trial the owner explicitly confirmed fingerprint unlock. Ten additional valid observations included two 80_xx_f0 and six 83_xx_f0 patterns, with sequence changes between successive observations. See TESTING.md. These are aggregate counts, not eight distinct keypad actions, and do not establish chronological ordering or a unique event boundary. Product scope is keypad action/method notifications only; general lock and door state remain the responsibility of native SwitchBot.
+
+### Face trial, v0.4.1
+
+Owner-confirmed face unlock produced three observations classified `other`, starting at unlocking and followed by unlocked and not_fully_locked; final byte category F0 and credential-byte nonzero flag false. The exact method byte was not retained in this version. No face mapping established yet.

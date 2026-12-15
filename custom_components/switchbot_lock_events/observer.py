@@ -8,6 +8,8 @@ from .parser import parse
 from .correlation import KeypadTrace
 from .keypad_events import KeypadEvents
 
+CACHE_BASELINE_MAX_AGE_SECONDS = 30
+
 
 def is_lock_ultra(service_data: Mapping[str, bytes]) -> bool:
     """Recognize the upstream Lock Ultra service-data suffix.
@@ -48,6 +50,22 @@ class Observer:
     _last_seen: float | None = None
     _keypad: KeypadTrace = field(default_factory=KeypadTrace)
     _events: KeypadEvents = field(default_factory=KeypadEvents)
+    cache_baseline_seeded: bool = False
+
+    def seed_cache(self, observed_at: float, manufacturer_data: Mapping[int, bytes]) -> bool:
+        """Use only a recent pre-start stable observation, without replay or counts."""
+        if self.received or self.cache_baseline_seeded:
+            return False
+        if not 0 <= self.started - observed_at <= CACHE_BASELINE_MAX_AGE_SECONDS:
+            return False
+        payload = manufacturer_data.get(MANUFACTURER_ID)
+        if payload is None:
+            return False
+        obs = parse(payload)
+        if obs is None or not self._events.seed_baseline(obs):
+            return False
+        self.cache_baseline_seeded = True
+        return True
 
     def observe(self, observed_at: float, manufacturer_data: Mapping[int, bytes]) -> str | None:
         """Aggregate only; do not retain raw frames or credential values."""
@@ -98,6 +116,7 @@ class Observer:
         """Return a compact, non-identifying snapshot for the optional sensor."""
         return {
             "experimental_only": True,
+            "cache_baseline_seeded": self.cache_baseline_seeded,
             "valid_length_callbacks": self.expected_length,
             "ignored_callbacks": (
                 self.stale + self.missing_manufacturer_data
@@ -118,6 +137,7 @@ class Observer:
             "unexpected_payload_length": self.unexpected_length,
             "expected_payload_length": self.expected_length,
             "live_expected_length_observed": self.expected_length > 0,
+            "cache_baseline_seeded": self.cache_baseline_seeded,
             "keypad_diagnostics": self._keypad.diagnostics(),
             "keypad_events": self._events.diagnostics(),
             "parser": {

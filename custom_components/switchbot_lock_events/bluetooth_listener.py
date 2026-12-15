@@ -47,7 +47,12 @@ class PassiveListener:
 
     @callback
     def async_start(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
-        """Register a passive subscription and cancel it on entry unload."""
+        """Seed from existing cache, then subscribe passively with replay disabled."""
+        cached = bluetooth.async_last_service_info(
+            hass, entry.data[CONF_ADDRESS], connectable=False
+        )
+        if cached is not None:
+            self.observer.seed_cache(cached.time, cached.manufacturer_data)
         entry.async_on_unload(
             bluetooth.async_register_callback(
                 hass,

@@ -93,3 +93,7 @@ HA Container 2026.12.2, 15 valid callbacks, four candidates and four confirmed/d
 ## v0.4.1 early unlock notification
 
 Owner confirmed the suppressed startup operation in v0.4.0 was a real fingerprint unlock. Startup baseline remains conservative in this release. Verify one notification at observed unlock motor start, no second event on completion, lock still only after completion, and separate confirmation/cancellation counters. Compare aggregate motion duration milliseconds across normal trials. These measure observed BLE motor-state intervals, not guaranteed lead time before a physical door opens. Failed or missing completion can follow an early notification. No alarm-disarm tests or reliance on this unauthenticated signal for authorization.
+
+## v0.4.2 unknown method and cache baseline trial
+
+v0.4.1 real face trial: five valid callbacks, initial keypad lock suppressed by startup baseline (owner confirmed), followed by an owner-confirmed face unlock with three `other` observations, F0 final byte and zero credential-byte flag. Exact method code unavailable in that version. Repeat isolated face and NFC trials with the new method-code diagnostic; no unknown methods emit events. At setup a known stable cached observation no older than 30 seconds may seed event context without replay; check `cache_baseline_seeded`, first operation and no new timestamp on reload. Cache availability on cold boot is not guaranteed. Compare timing for known unlocks and keep security authorization independent.
