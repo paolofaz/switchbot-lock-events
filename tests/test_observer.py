@@ -13,6 +13,7 @@ package.__path__ = [str(root)]
 sys.modules[package.__name__] = package
 
 from switchbot_lock_events.parser import parse
+from switchbot_lock_events.keypad_events import EVENT_TYPES
 from switchbot_lock_events.const import MANUFACTURER_ID, SERVICE_UUIDS
 from switchbot_lock_events.observer import Observer, is_lock_ultra, native_lock_ultra_address
 
@@ -189,7 +190,9 @@ class ObserverTests(unittest.TestCase):
             if event:
                 events.append(event)
             self.assertIsNone(obs.observe(100 + i + 0.1, {MANUFACTURER_ID: bytes(frame)}))
-        self.assertEqual(events, ["locked", "fingerprint_unlocking", "fingerprint_unlocking", "locked", "pin_unlocking"])
+        self.assertEqual(events, ["locked", "fingerprint_unlocking", "fingerprint_unlocked",
+                                  "fingerprint_unlocking", "fingerprint_unlocked", "locked",
+                                  "pin_unlocking", "pin_unlocked"])
         self.assertEqual(obs.diagnostics()["keypad_events"]["confirmed_operations"],
                          {"locked": 2, "fingerprint_unlocked": 2, "pin_unlocked": 1, "nfc_unlocked": 0, "face_unlocked": 0})
 
@@ -212,7 +215,7 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (120, 3, 1, 0x83)]), ["fingerprint_unlocking"])
         self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (99, 3, 1, 0x83), (103, 3, 1, 0x83)]), ["fingerprint_unlocking"])
         self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0), (103, 3, 1, 0)]), [])
-        self.assertEqual(run([(101, 255, 0, 0), (102, 0, 3, 0x83), (103, 1, 1, 0x83)]), ["fingerprint_unlocking"])
+        self.assertEqual(run([(101, 255, 0, 0), (102, 0, 3, 0x83), (103, 1, 1, 0x83)]), ["fingerprint_unlocking", "fingerprint_unlocked"])
 
     def test_unlock_notification_at_motion_start_and_timing(self):
         obs = Observer(started=100)
@@ -226,7 +229,8 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(feed(102, 2, 3, 0x83), "fingerprint_unlocking")
         self.assertEqual(obs.debug_summary()["confirmed_operations"]["fingerprint_unlocked"], 0)
         self.assertIsNone(feed(102.1, 2, 3, 0x83))
-        self.assertIsNone(feed(104.25, 3, 1, 0x83))
+        self.assertEqual(feed(104.25, 3, 1, 0x83), "fingerprint_unlocked")
+        self.assertIsNone(feed(104.3, 3, 1, 0x83))
         data = obs.debug_summary()
         self.assertEqual(data["confirmed_operations"]["fingerprint_unlocked"], 1)
         self.assertEqual(data["started_operations"]["fingerprint_unlocking"], 1)
@@ -290,12 +294,12 @@ class ObserverTests(unittest.TestCase):
         # Synthetic transitions, not captured frames or credential values.
         self.assertIsNone(feed(1, 0, 0x80))
         self.assertEqual(feed(2, 3, 0x86), "face_unlocking")
-        self.assertIsNone(feed(3, 1, 0x86))
+        self.assertEqual(feed(3, 1, 0x86), "face_unlocked")
         self.assertIsNone(feed(4, 6, 0x86))
         self.assertIsNone(feed(5, 2, 0x80))
         self.assertEqual(feed(6, 0, 0x80), "locked")
         self.assertEqual(feed(7, 3, 0x82, True), "nfc_unlocking")
-        self.assertIsNone(feed(8, 1, 0x82, True))
+        self.assertEqual(feed(8, 1, 0x82, True), "nfc_unlocked")
         self.assertIsNone(feed(9, 6, 0x82, True))
         # A second presentation on an already unlocked lock is not a new unlock.
         self.assertIsNone(feed(10, 3, 0x82, True))
@@ -307,7 +311,7 @@ class ObserverTests(unittest.TestCase):
         self.assertIsNone(feed(14, 2, 0x80))
         self.assertEqual(feed(15, 0, 0x80), "locked")
         self.assertEqual(feed(16, 3, 0x82, True), "nfc_unlocking")
-        self.assertIsNone(feed(17, 1, 0x82, True))
+        self.assertEqual(feed(17, 1, 0x82, True), "nfc_unlocked")
         data = obs.diagnostics()["keypad_events"]
         self.assertEqual(data["started_operations"]["nfc_unlocking"], 2)
         self.assertEqual(data["started_operations"]["face_unlocking"], 1)
@@ -315,6 +319,55 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(data["confirmed_operations"]["face_unlocked"], 1)
         self.assertEqual(data["confirmed_operations"]["locked"], 2)
         self.assertEqual(data["cancelled_operations"], 0)
+
+    def test_completion_requires_uninterrupted_pending_operation(self):
+        def frame(seq, state, method=0x83):
+            payload = bytearray(15)
+            payload[6] = seq
+            payload[7] = state << 3
+            payload[12:] = bytes((method, 0x42 if method in (0x81, 0x82, 0x83) else 0,
+                                  0xf0 if method else 0))
+            return {MANUFACTURER_ID: bytes(payload)}
+
+        for label, barrier, final_time, final_seq in (
+            ("sequence gap", None, 103, 4),
+            ("timeout", None, 118, 3),
+            ("missing data", (102.5, {}), 103, 3),
+            ("bad length", (102.5, {MANUFACTURER_ID: bytes(14)}), 103, 3),
+            ("out of order", (101.5, frame(3, 3)), 103, 3),
+            ("motor stopped", (102.5, frame(3, 5)), 103, 4),
+            ("different method", (102.5, frame(3, 3, 0x81)), 103, 4),
+            ("unknown method", (102.5, frame(3, 3, 0xfe)), 103, 4),
+        ):
+            with self.subTest(label=label):
+                obs = Observer(started=100)
+                self.assertIsNone(obs.observe(101, frame(1, 0, 0)))
+                self.assertEqual(obs.observe(102, frame(2, 3)), "fingerprint_unlocking")
+                if barrier:
+                    self.assertIsNone(obs.observe(*barrier))
+                self.assertIsNone(obs.observe(final_time, frame(final_seq, 1)))
+                report = obs.diagnostics()["keypad_events"]
+                self.assertEqual(report["confirmed_operations"]["fingerprint_unlocked"], 0)
+
+        # A fresh session observing just the completion cannot reconstruct a start.
+        restarted = Observer(started=102)
+        self.assertIsNone(restarted.observe(103, frame(3, 1)))
+        self.assertIsNone(restarted.observe(104, frame(4, 1)))
+        self.assertEqual(restarted.diagnostics()["keypad_events"]["confirmed_operations"]["fingerprint_unlocked"], 0)
+
+    def test_event_types_and_translations(self):
+        import json
+        expected = {"locked", "pin_unlocking", "fingerprint_unlocking", "nfc_unlocking",
+                    "face_unlocking", "pin_unlocked", "fingerprint_unlocked", "nfc_unlocked",
+                    "face_unlocked"}
+        self.assertEqual(set(EVENT_TYPES), expected)
+        self.assertEqual(len(EVENT_TYPES), len(expected))
+        for path in ("strings.json", "translations/en.json", "translations/it.json"):
+            labels = json.loads((root / path).read_text())["entity"]["event"]["keypad"]["state_attributes"]["event_type"]["state"]
+            self.assertEqual(set(labels), expected)
+        report = Observer(started=100).diagnostics()["keypad_events"]
+        self.assertEqual(set(report["started_operations"]), {e for e in expected if not e.endswith("_unlocked")})
+        self.assertEqual(set(report["confirmed_operations"]), {e for e in expected if not e.endswith("_unlocking")})
 
     def test_new_session(self):
         obs = Observer(started=100)

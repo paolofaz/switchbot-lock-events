@@ -18,6 +18,7 @@ Use the detected access method to build personalized automations, receive notifi
 
 - Detects keypad locking and unlocking by PIN, fingerprint, NFC card and facial recognition.
 - Reports unlock events as soon as the beginning of motor movement is observed, without waiting for the lock to finish unlocking.
+- Reports a separate method-specific completion event when a matching unlock operation reaches the observed unlocked state.
 - Reports keypad locking after the locked state is observed.
 - Exposes a single native Home Assistant event entity per configured lock.
 - Filters repeated observations and distinguishes full unlocking from latch-only movement on an already unlocked lock.
@@ -55,7 +56,7 @@ The native SwitchBot integration remains responsible for lock control and normal
 
 ## Available events
 
-All five events are exposed by the same Home Assistant event entity.
+All nine event types are exposed by the same Home Assistant event entity.
 
 | Event type | Description | When reported |
 | --- | --- | --- |
@@ -64,12 +65,16 @@ All five events are exposed by the same Home Assistant event entity.
 | `fingerprint_unlocking` | Unlocking using a fingerprint | Observed motor start |
 | `nfc_unlocking` | Unlocking using an NFC card | Observed motor start |
 | `face_unlocking` | Unlocking using facial recognition | Observed motor start |
+| `pin_unlocked` | PIN unlock completed | Observed unlocked state |
+| `fingerprint_unlocked` | Fingerprint unlock completed | Observed unlocked state |
+| `nfc_unlocked` | NFC unlock completed | Observed unlocked state |
+| `face_unlocked` | Facial recognition unlock completed | Observed unlocked state |
 
 ### Why report unlock events early?
 
 Unlike a conventional lock-state notification, the unlock event is reported at the beginning of the observed unlocking movement. This allows Home Assistant to react while the motor is still running, for example by turning on entrance lights before the door opens.
 
-There is no second unlock event at motor completion. The actual lead time depends on Bluetooth reception, lock behavior and Home Assistant processing.
+When the matching operation is observed reaching the unlocked state, a separate `*_unlocked` event records completion. The event entity then shows the completed operation instead of remaining on the in-progress event. A completion is never inferred merely from elapsed time; if observations are missing or ambiguous, the start event may remain the last event shown. The actual lead time depends on Bluetooth reception, lock behavior and Home Assistant processing.
 
 Manual locking or unlocking, app-controlled operations and door movement alone are not intended to generate keypad events. Presenting an NFC card while the lock is already unlocked may retract the latch, but is not treated as a new full unlock. The integration does not implement an NFC toggle.
 
@@ -127,11 +132,11 @@ mode: single
 
 Replace the example entity IDs with those in your installation. The generated event entity ID may depend on your Home Assistant language and device naming.
 
-For a keypad-lock automation, select only the `locked` event type. For method-specific notifications, select only the access method you want to monitor.
+For a keypad-lock automation, select only the `locked` event type. Choose `*_unlocking` for early notifications or `*_unlocked` for observed completion. Existing `*_unlocking` triggers are unchanged. An automation listening to both phases may trigger twice per successful operation; select just the phase you need.
 
 ### Security considerations
 
-BLE advertisements are not authenticated proof of identity or authorization. An unlock-start event also does not guarantee that the motor completes its operation successfully.
+BLE advertisements are not authenticated proof of identity or authorization. An unlock-start event also does not guarantee that the motor completes its operation successfully. Completion events are still unauthenticated observations, not proof of identity or authorization.
 
 **Never use these events as the sole authorization to disarm an alarm or unlock a door.** Security-sensitive automations must require independent, trusted authorization. This integration is designed for observation and notifications, not access control.
 

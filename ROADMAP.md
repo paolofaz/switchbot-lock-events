@@ -1,6 +1,6 @@
 # Development roadmap
 
-Status: 0.5.0 controlled hardware acceptance completed; owner approved first stable feature release 1.0.0 for the tested configuration. Upgrade smoke test pending.
+Status: stable feature release 1.0.0 and branding update 1.1.0 published. 1.2.0 adds keypad unlock completion events; real-installation acceptance pending.
 
 ## Non-negotiable constraints
 
@@ -16,6 +16,7 @@ Passive consumption of Home Assistant's Bluetooth stream only. No extra BLE conn
 | 0.3.0 — keypad correlation | Bounded ordered diagnostic observations; derive minimal keypad-only event gating | Isolated keypad trials, repeated same method, restart/reload and non-keypad negative controls |
 | 0.4.0 — keypad events | One HA EventEntity per lock; only experimentally validated keypad action types | No duplicates or stale events in acceptance trials; no manual/Bluetooth/door-only events |
 | 1.0.0 | First stable release | All applicable TESTING gates pass; owner agrees to stable designation |
+| 1.2.0 | Separate method-specific keypad unlock completion events; unchanged start types | One start and one matching observed completion; no standalone or duplicate completion; hardware acceptance |
 | Later | Optional credential pseudonyms and additional models only after validation | Separate evidence and acceptance per feature |
 
 No release date assumed. A failure stops progression; remove/disable the custom integration and retest native baseline. Prefer conservative missed candidates over false access claims. No event reconstruction after downtime.
@@ -34,7 +35,7 @@ Use HA's [public Bluetooth API](https://developers.home-assistant.io/docs/core/b
 
 The sole product output is a keypad operation notification. Do not expose a parallel lock, door or last-state sensor. Retain only the minimal bounded internal context needed to distinguish a new keypad operation from persistent metadata: baseline at startup, prior observations, and conservative re-arming evidence. A timeout alone, a sequence change alone, or a method change alone cannot establish a fresh operation. Do not implement a general lock/door state machine; use native state bits only as internal correlation evidence if tests show they help. Discard out-of-order/ambiguous observations, resynchronize on gaps/reload, and never reconstruct missing events. Prefer missed observations over false attribution.
 
-Use Home Assistant's [EventEntity](https://contributors.home-assistant.io/core/entities/event/) (one per configured lock; illustrative entity ID event.switchbot_keypad). Proposed event types: locked (keypad only), fingerprint_unlocking, pin_unlocking, nfc_unlocking, face_unlocking. Enable each only after its correlation has been experimentally validated; no guesses for unknown methods. No parallel event bus API or sensor required. The timestamp of a real newly detected event allows consecutive events of the same type; startup or reload must never manufacture an event. No credential identifier in entity attributes by default. HA Recorder may keep event type/time history once an event entity exists; diagnostics should remain sanitized. These are unauthenticated observations, never authorization.
+Use Home Assistant's [EventEntity](https://contributors.home-assistant.io/core/entities/event/) (one per configured lock; illustrative entity ID event.switchbot_keypad). Event types: locked (keypad only), fingerprint_unlocking, pin_unlocking, nfc_unlocking, face_unlocking, plus the corresponding fingerprint_unlocked, pin_unlocked, nfc_unlocked and face_unlocked completions in 1.2.0. Enable each only after its correlation has been experimentally validated; no guesses for unknown methods. No parallel event bus API or sensor required. The timestamp of a real newly detected event allows consecutive events of the same type; startup or reload must never manufacture an event. No credential identifier in entity attributes by default. HA Recorder may keep event type/time history once an event entity exists; diagnostics should remain sanitized. These are unauthenticated observations, never authorization.
 
 ## Proposed repository layout
 

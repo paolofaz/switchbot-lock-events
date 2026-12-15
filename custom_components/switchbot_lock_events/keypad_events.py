@@ -1,11 +1,13 @@
-"""Experimental keypad motor-start notifications and completion diagnostics."""
+"""Keypad motor-start and observed completion notifications."""
 
 from collections import Counter
 
 from .parser import Observation
 
-EVENT_TYPES = ("locked", "fingerprint_unlocking", "pin_unlocking", "nfc_unlocking", "face_unlocking")
-# Only experimentally observed patterns. Unlock events describe motion, not success.
+START_EVENT_TYPES = ("locked", "fingerprint_unlocking", "pin_unlocking", "nfc_unlocking", "face_unlocking")
+COMPLETION_EVENT_TYPES = ("fingerprint_unlocked", "pin_unlocked", "nfc_unlocked", "face_unlocked")
+EVENT_TYPES = START_EVENT_TYPES + COMPLETION_EVENT_TYPES
+# Only experimentally observed patterns. Neither motion nor completion is authorization.
 RULES = {
     "80_xx_f0": ("locked", "locking", "locked", False),
     "83_xx_f0": ("fingerprint_unlocking", "unlocking", "unlocked", True),
@@ -84,8 +86,8 @@ class KeypadEvents:
                         self._duration_last = duration
                         self._duration_min = duration if self._duration_min is None else min(duration, self._duration_min)
                         self._duration_max = duration if self._duration_max is None else max(duration, self._duration_max)
-                    # Unlock start was already reported. Never emit a second event.
-                    return event if event == "locked" else None
+                    # Report only an observed completion of the matching pending operation.
+                    return completion
                 if obs.lock_state == rule[1]:
                     return None
             self.cancelled += 1
@@ -113,10 +115,10 @@ class KeypadEvents:
 
     def diagnostics(self) -> dict:
         return {
-            "started_operations": {event: self.started[event] for event in EVENT_TYPES},
+            "started_operations": {event: self.started[event] for event in START_EVENT_TYPES},
             "confirmed_operations": {
                 event: self.counts[event]
-                for event in ("locked", "fingerprint_unlocked", "pin_unlocked", "nfc_unlocked", "face_unlocked")
+                for event in ("locked",) + COMPLETION_EVENT_TYPES
             },
             "pending_operation": self._pending[0] if self._pending else None,
             "cancelled_operations": self.cancelled,
