@@ -1,5 +1,9 @@
 # SwitchBot Lock Events
 
+<p align="center">
+  <img src="custom_components/switchbot_lock_events/brand/icon@2x.png" alt="SwitchBot Lock Events icon" width="144">
+</p>
+
 [![GitHub release](https://img.shields.io/github/v/release/paolofaz/switchbot-lock-events)](https://github.com/paolofaz/switchbot-lock-events/releases/latest)
 [![HACS](https://img.shields.io/badge/HACS-Custom%20repository-blue)](https://www.hacs.xyz/)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.11.1%2B-18BCF2)](https://www.home-assistant.io/)
