@@ -1,28 +1,32 @@
-"""Conservative keypad-only operation confirmation, independent of HA."""
+"""Experimental keypad motor-start notifications and completion diagnostics."""
 
 from collections import Counter
 
 from .parser import Observation
 
-EVENT_TYPES = ("locked", "fingerprint_unlocked", "pin_unlocked")
-# Only experimentally observed patterns; do not infer unknown methods.
+EVENT_TYPES = ("locked", "fingerprint_unlocking", "pin_unlocking")
+# Only experimentally observed patterns. Unlock events describe motion, not success.
 RULES = {
     "80_xx_f0": ("locked", "locking", "locked", False),
-    "83_xx_f0": ("fingerprint_unlocked", "unlocking", "unlocked", True),
-    "81_xx_f0": ("pin_unlocked", "unlocking", "unlocked", True),
+    "83_xx_f0": ("fingerprint_unlocking", "unlocking", "unlocked", True),
+    "81_xx_f0": ("pin_unlocking", "unlocking", "unlocked", True),
 }
-# Checked on reception only; never schedules a timer.
 CONFIRM_WINDOW_SECONDS = 15
 
 
 class KeypadEvents:
-    """Track only a baseline and one pending keypad operation."""
+    """Track a baseline and one pending operation; no timers or replay."""
 
     def __init__(self) -> None:
         self._previous: Observation | None = None
         self._pending: tuple[str, str, str, float] | None = None
         self.counts: Counter[str] = Counter()
+        self.started: Counter[str] = Counter()
         self.cancelled = 0
+        self._duration_count = 0
+        self._duration_min: int | None = None
+        self._duration_max: int | None = None
+        self._duration_last: int | None = None
 
     def reset(self) -> None:
         if self._pending is not None:
@@ -40,7 +44,7 @@ class KeypadEvents:
             return None
         delta = (obs.sequence - previous.sequence) % 256
         if delta == 0 and obs == previous:
-            return None  # Same observation from another proxy.
+            return None
         if delta != 1:
             self.reset()
             self._previous = obs
@@ -50,20 +54,28 @@ class KeypadEvents:
         if self._pending is not None:
             event, pattern, final, started = self._pending
             rule = RULES[pattern]
+            elapsed = observed_at - started
             if (
                 obs.tail_pattern == pattern
                 and obs.credential_byte_nonzero == rule[3]
-                and 0 <= observed_at - started <= CONFIRM_WINDOW_SECONDS
+                and 0 <= elapsed <= CONFIRM_WINDOW_SECONDS
             ):
                 if obs.lock_state == final:
                     self._pending = None
-                    self.counts[event] += 1
-                    return event
+                    completion = event.replace("_unlocking", "_unlocked")
+                    self.counts[completion] += 1
+                    if final == "unlocked":
+                        duration = round(elapsed * 1000)
+                        self._duration_count += 1
+                        self._duration_last = duration
+                        self._duration_min = duration if self._duration_min is None else min(duration, self._duration_min)
+                        self._duration_max = duration if self._duration_max is None else max(duration, self._duration_max)
+                    # Unlock start was already reported. Never emit a second event.
+                    return event if event == "locked" else None
                 if obs.lock_state == rule[1]:
                     return None
             self.cancelled += 1
             self._pending = None
-            # An interrupted operation is ambiguous; don't promote this frame.
             return None
 
         rule = RULES.get(obs.tail_pattern)
@@ -80,11 +92,24 @@ class KeypadEvents:
             and obs.credential_byte_nonzero == credential_nonzero
         ):
             self._pending = (event, obs.tail_pattern, final, observed_at)
+            self.started[event] += 1
+            # This is an unauthenticated observation of motor motion, not authorization.
+            return event if motion == "unlocking" else None
         return None
 
     def diagnostics(self) -> dict:
         return {
-            "confirmed_operations": {event: self.counts[event] for event in EVENT_TYPES},
+            "started_operations": {event: self.started[event] for event in EVENT_TYPES},
+            "confirmed_operations": {
+                event: self.counts[event]
+                for event in ("locked", "fingerprint_unlocked", "pin_unlocked")
+            },
             "pending_operation": self._pending[0] if self._pending else None,
             "cancelled_operations": self.cancelled,
+            "unlock_motion_duration_ms": {
+                "samples": self._duration_count,
+                "last": self._duration_last,
+                "min": self._duration_min,
+                "max": self._duration_max,
+            },
         }

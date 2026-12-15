@@ -31,7 +31,9 @@
             "state": {
               "locked": "Bloccato",
               "fingerprint_unlocked": "Sbloccato con impronta",
-              "pin_unlocked": "Sbloccato con PIN"
+              "pin_unlocked": "Sbloccato con PIN",
+              "fingerprint_unlocking": "Sblocco con impronta in corso",
+              "pin_unlocking": "Sblocco con PIN in corso"
             }
           }
         }

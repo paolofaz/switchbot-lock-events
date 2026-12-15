@@ -31,7 +31,9 @@
             "state": {
               "locked": "Locked",
               "fingerprint_unlocked": "Fingerprint unlocked",
-              "pin_unlocked": "PIN unlocked"
+              "pin_unlocked": "PIN unlocked",
+              "fingerprint_unlocking": "Fingerprint unlocking",
+              "pin_unlocking": "PIN unlocking"
             }
           }
         }

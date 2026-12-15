@@ -188,11 +188,11 @@ class ObserverTests(unittest.TestCase):
             if event:
                 events.append(event)
             self.assertIsNone(obs.observe(100 + i + 0.1, {MANUFACTURER_ID: bytes(frame)}))
-        self.assertEqual(events, ["locked", "fingerprint_unlocked", "fingerprint_unlocked", "locked", "pin_unlocked"])
+        self.assertEqual(events, ["locked", "fingerprint_unlocking", "fingerprint_unlocking", "locked", "pin_unlocking"])
         self.assertEqual(obs.diagnostics()["keypad_events"]["confirmed_operations"],
                          {"locked": 2, "fingerprint_unlocked": 2, "pin_unlocked": 1})
 
-    def test_no_events_on_startup_gap_failed_or_stale(self):
+    def test_start_notifications_and_startup_gap_guards(self):
         def run(rows):
             obs = Observer(started=100)
             result = []
@@ -207,11 +207,30 @@ class ObserverTests(unittest.TestCase):
             return result
         self.assertEqual(run([(101, 1, 3, 0x83), (102, 2, 1, 0x83)]), [])
         self.assertEqual(run([(101, 1, 0, 0), (102, 3, 3, 0x83), (103, 4, 1, 0x83)]), [])
-        self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (103, 3, 5, 0x83), (104, 4, 1, 0x83)]), [])
-        self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (120, 3, 1, 0x83)]), [])
-        self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (99, 3, 1, 0x83), (103, 3, 1, 0x83)]), [])
+        self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (103, 3, 5, 0x83), (104, 4, 1, 0x83)]), ["fingerprint_unlocking"])
+        self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (120, 3, 1, 0x83)]), ["fingerprint_unlocking"])
+        self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0x83), (99, 3, 1, 0x83), (103, 3, 1, 0x83)]), ["fingerprint_unlocking"])
         self.assertEqual(run([(101, 1, 0, 0), (102, 2, 3, 0), (103, 3, 1, 0)]), [])
-        self.assertEqual(run([(101, 255, 0, 0), (102, 0, 3, 0x83), (103, 1, 1, 0x83)]), ["fingerprint_unlocked"])
+        self.assertEqual(run([(101, 255, 0, 0), (102, 0, 3, 0x83), (103, 1, 1, 0x83)]), ["fingerprint_unlocking"])
+
+    def test_unlock_notification_at_motion_start_and_timing(self):
+        obs = Observer(started=100)
+        frame = bytearray(15)
+        def feed(t, seq, state, method):
+            frame[6] = seq
+            frame[7] = state << 3
+            frame[12:] = bytes((method, 0x42 if method == 0x83 else 0, 0xf0 if method else 0))
+            return obs.observe(t, {MANUFACTURER_ID: bytes(frame)})
+        self.assertIsNone(feed(101, 1, 0, 0))
+        self.assertEqual(feed(102, 2, 3, 0x83), "fingerprint_unlocking")
+        self.assertEqual(obs.debug_summary()["confirmed_operations"]["fingerprint_unlocked"], 0)
+        self.assertIsNone(feed(102.1, 2, 3, 0x83))
+        self.assertIsNone(feed(104.25, 3, 1, 0x83))
+        data = obs.debug_summary()
+        self.assertEqual(data["confirmed_operations"]["fingerprint_unlocked"], 1)
+        self.assertEqual(data["started_operations"]["fingerprint_unlocking"], 1)
+        self.assertEqual(data["unlock_motion_duration_ms"], {"samples": 1, "last": 2250, "min": 2250, "max": 2250})
+        self.assertIsNone(feed(105, 4, 6, 0x83))
 
     def test_new_session(self):
         obs = Observer(started=100)
